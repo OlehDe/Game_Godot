@@ -1,0 +1,9 @@
+[gd_scene load_steps=2 format=3 uid="uid://c2fwfctqssquy"]
+
+[ext_resource type="PackedScene" uid="uid://d304hvxqx0q64" path="res://elements/4_corabel/4_corable.tscn" id="2_530hy"]
+
+[node name="Ships" type="Node2D"]
+
+[node name="4_corable" parent="." instance=ExtResource("2_530hy")]
+position = Vector2(52, 101)
+size = null

@@ -1,0 +1,48 @@
+[gd_scene load_steps=3 format=3 uid="uid://d304hvxqx0q64"]
+
+[ext_resource type="Script" uid="uid://do4yekn5o4r1n" path="res://elements/4_corabel/control.gd" id="1_ij8c8"]
+[ext_resource type="Texture2D" uid="uid://dknmmdrm2h20h" path="res://accets/4_corabel.png" id="1_pai8p"]
+
+[node name="4_corable" type="CharacterBody2D"]
+
+[node name="Control" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 40.0
+offset_bottom = 40.0
+script = ExtResource("1_ij8c8")
+
+[node name="Sprite2D" type="Sprite2D" parent="Control"]
+position = Vector2(100, 26)
+texture = ExtResource("1_pai8p")
+
+[node name="Button" type="Button" parent="Control"]
+custom_minimum_size = Vector2(50, 51)
+layout_mode = 0
+offset_right = 50.0
+offset_bottom = 51.0
+metadata/_edit_use_anchors_ = true
+
+[node name="Button2" type="Button" parent="Control"]
+custom_minimum_size = Vector2(50, 51)
+layout_mode = 0
+offset_left = 50.0
+offset_right = 100.0
+offset_bottom = 51.0
+metadata/_edit_use_anchors_ = true
+
+[node name="Button3" type="Button" parent="Control"]
+custom_minimum_size = Vector2(50, 51)
+layout_mode = 0
+offset_left = 100.0
+offset_right = 150.0
+offset_bottom = 51.0
+metadata/_edit_use_anchors_ = true
+
+[node name="Button4" type="Button" parent="Control"]
+custom_minimum_size = Vector2(50, 51)
+layout_mode = 0
+offset_left = 150.0
+offset_right = 200.0
+offset_bottom = 51.0
+metadata/_edit_use_anchors_ = true

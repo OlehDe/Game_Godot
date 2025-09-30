@@ -1,0 +1,59 @@
+[gd_scene load_steps=4 format=3 uid="uid://d304hvxqx0q64"]
+
+[ext_resource type="Script" uid="uid://r8to5tqv86su" path="res://elements/4_corabel/4_corable.gd" id="1_ij8c8"]
+[ext_resource type="Texture2D" uid="uid://dknmmdrm2h20h" path="res://accets/4_corabel.png" id="1_pai8p"]
+[ext_resource type="Texture2D" uid="uid://cl7ni0h6affqo" path="res://accets/4_corabel_potonuv.jpg" id="3_0id74"]
+
+[node name="4_corable" type="Control"]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 200.0
+offset_bottom = 52.0
+script = ExtResource("1_ij8c8")
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+position = Vector2(100, 26)
+texture = ExtResource("1_pai8p")
+
+[node name="Panel" type="Panel" parent="."]
+self_modulate = Color(1, 1, 1, 0)
+layout_mode = 1
+offset_right = 200.0
+offset_bottom = 51.0
+pivot_offset = Vector2(100, 26)
+
+[node name="Button" type="Button" parent="."]
+self_modulate = Color(1, 1, 1, 0)
+custom_minimum_size = Vector2(50, 51)
+layout_mode = 0
+offset_right = 50.0
+offset_bottom = 51.0
+
+[node name="Button2" type="Button" parent="."]
+self_modulate = Color(1, 1, 1, 0)
+custom_minimum_size = Vector2(50, 51)
+layout_mode = 0
+offset_left = 50.0
+offset_right = 100.0
+offset_bottom = 51.0
+
+[node name="Button3" type="Button" parent="."]
+self_modulate = Color(1, 1, 1, 0)
+custom_minimum_size = Vector2(50, 51)
+layout_mode = 0
+offset_left = 100.0
+offset_right = 150.0
+offset_bottom = 51.0
+
+[node name="Button4" type="Button" parent="."]
+self_modulate = Color(1, 1, 1, 0)
+custom_minimum_size = Vector2(50, 51)
+layout_mode = 0
+offset_left = 150.0
+offset_right = 200.0
+offset_bottom = 51.0
+
+[node name="4CorabelPotonuv" type="Sprite2D" parent="."]
+visible = false
+position = Vector2(100, 25)
+texture = ExtResource("3_0id74")

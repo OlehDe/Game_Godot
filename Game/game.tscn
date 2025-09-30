@@ -1,0 +1,707 @@
+[gd_scene load_steps=8 format=3 uid="uid://b20r7ucu5bo00"]
+
+[ext_resource type="Texture2D" uid="uid://de5ldvwirr7kq" path="res://accets/Pole corable.png" id="1_1r4le"]
+[ext_resource type="PackedScene" uid="uid://d304hvxqx0q64" path="res://elements/4_corabel/4_corable.tscn" id="2_7raqb"]
+[ext_resource type="Script" uid="uid://ca342imhmy3ha" path="res://Game/node_2d.gd" id="2_fwxkx"]
+[ext_resource type="PackedScene" uid="uid://bfqalmrpyb8qd" path="res://elements/3_corable/3_corable.tscn" id="4_jcm6v"]
+[ext_resource type="PackedScene" uid="uid://d1tso2vv1q4m3" path="res://elements/2_corable/2_corable.tscn" id="5_fwxkx"]
+[ext_resource type="PackedScene" uid="uid://bnwrfxwxfe2yw" path="res://elements/1_corable/1_corable.tscn" id="6_qmv3x"]
+
+[sub_resource type="GDScript" id="GDScript_jcm6v"]
+script/source = "extends Node2D
+
+const GRID_SIZE = 10
+const CELL_SIZE = 64
+
+@onready var field = $Field
+var dragged_ship = null
+var drag_offset = Vector2.ZERO
+var game_grid = []
+var ship_cells = []
+var ship_hits = 0
+
+func _ready():
+	initialize_grid()
+	add_area_to_ship()
+	make_panels_transparent()
+	print(\"Гра запущена! Перетягуйте корабель мишею.\") 
+	
+	# Тестування через 3 секунди
+	_test_ship_sinking()
+
+func make_panels_transparent():
+	# Якщо у вас є GridContainer
+	if has_node(\"Node2D/Field/GridContainer\"):
+		var grid_container = get_node(\"Node2D/Field/GridContainer\")
+		var panels = grid_container.get_children()
+		
+		for panel in panels:
+			panel.self_modulate = Color.TRANSPARENT  # Робимо прозорим
+			# або
+			panel.modulate = Color.TRANSPARENT
+	else:
+		print(\"GridContainer не знайдено\")
+		
+func initialize_grid():
+	game_grid = []
+	for y in range(GRID_SIZE):
+		var row = []
+		for x in range(GRID_SIZE):
+			row.append(\"empty\")
+		game_grid.append(row)
+
+func add_area_to_ship():
+	var ship = get_node_or_null(\"4_corable\")
+	if ship:
+		if ship.has_node(\"DragArea\"):
+			return
+			
+		var area = Area2D.new()
+		area.name = \"DragArea\"
+		var collision = CollisionShape2D.new()
+		var shape = RectangleShape2D.new()
+		shape.size = Vector2(CELL_SIZE * 4, CELL_SIZE)
+		collision.shape = shape
+		area.add_child(collision)
+		ship.add_child(area)
+		
+		area.input_event.connect(_on_ship_clicked)
+		print(\"Area2D додано до корабля\")
+
+func _on_ship_clicked(viewport, event, shape_idx):
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		var ship = get_node_or_null(\"4_corable\")
+		if ship and dragged_ship == null:
+			dragged_ship = ship
+			drag_offset = ship.global_position - event.position
+			print(\"Почали перетягувати корабель\")
+
+func _input(event):
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if not event.pressed and dragged_ship:
+			snap_ship_to_grid(dragged_ship)
+			dragged_ship = null
+	
+	elif event is InputEventMouseMotion and dragged_ship:
+		dragged_ship.global_position = event.position + drag_offset
+	
+	elif event is InputEventKey and event.pressed and event.keycode == KEY_R and dragged_ship:
+		rotate_ship(dragged_ship)
+
+func snap_ship_to_grid(ship):
+	if field == null:
+		return
+		
+	var field_global_pos = field.global_position
+	var ship_global_pos = ship.global_position
+	var relative_pos = ship_global_pos - field_global_pos
+	
+	var grid_x = round(relative_pos.x / CELL_SIZE)
+	var grid_y = round(relative_pos.y / CELL_SIZE)
+	
+	grid_x = clamp(grid_x, 0, GRID_SIZE - 1)
+	grid_y = clamp(grid_y, 0, GRID_SIZE - 1)
+	
+	var snapped_x = grid_x * CELL_SIZE + CELL_SIZE / 2
+	var snapped_y = grid_y * CELL_SIZE + CELL_SIZE / 2
+	
+	ship.global_position = field_global_pos + Vector2(snapped_x, snapped_y)
+	
+	update_ship_cells(ship, grid_x, grid_y)
+	print(\"Корабель припущено до клітинки:\", grid_x, \",\", grid_y)
+
+func update_ship_cells(ship, start_x, start_y):
+	ship_cells = []
+	var is_horizontal = (ship.rotation_degrees == 0 or ship.rotation_degrees == 180)
+	
+	for i in range(4):
+		var cell_x = start_x + (i if is_horizontal else 0)
+		var cell_y = start_y + (i if not is_horizontal else 0)
+		
+		cell_x = clamp(cell_x, 0, GRID_SIZE - 1)
+		cell_y = clamp(cell_y, 0, GRID_SIZE - 1)
+		
+		ship_cells.append(Vector2(cell_x, cell_y))
+	
+	print(\"Корабель займає клітинки:\", ship_cells)
+	update_game_grid()
+
+func update_game_grid():
+	# Скидаємо поле
+	initialize_grid()
+	
+	# Позначаємо клітинки корабля
+	for cell in ship_cells:
+		var x = int(cell.x)
+		var y = int(cell.y)
+		if x < GRID_SIZE and y < GRID_SIZE:
+			game_grid[y][x] = \"ship\"
+
+func rotate_ship(ship):
+	ship.rotation_degrees += 90
+	if ship.rotation_degrees >= 360:
+		ship.rotation_degrees = 0
+	print(\"Корабель обернуто\")
+	
+	if dragged_ship:
+		snap_ship_to_grid(dragged_ship)
+
+func open_cells_around_ship():
+	print(\"🚢 Корабель потоплений! Відкриваємо клітинки навколо...\")
+	var opened_cells = 0
+	
+	# Створюємо множину всіх клітинок, які потрібно відкрити
+	var cells_to_open = []
+	
+	for cell in ship_cells:
+		var x = int(cell.x)
+		var y = int(cell.y)
+		
+		# Додаємо всі сусідні клітинки навколо кожної клітинки корабля
+		for dx in [-1, 0, 1]:
+			for dy in [-1, 0, 1]:
+				if dx == 0 and dy == 0:
+					continue  # Пропускаємо саму клітинку корабля
+				
+				var nx = x + dx
+				var ny = y + dy
+				
+				# Перевіряємо чи клітинка в межах поля
+				if nx >= 0 and nx < GRID_SIZE and ny >= 0 and ny < GRID_SIZE:
+					# Додаємо клітинку до списку, якщо її ще немає
+					var new_cell = Vector2(nx, ny)
+					if not new_cell in cells_to_open and not new_cell in ship_cells:
+						cells_to_open.append(new_cell)
+	
+	# Відкриваємо всі клітинки зі списку
+	for cell in cells_to_open:
+		var x = int(cell.x)
+		var y = int(cell.y)
+		
+		# Перевіряємо чи клітинка ще не відкрита
+		if game_grid[y][x] == \"empty\":
+			game_grid[y][x] = \"miss\"
+			mark_cell_as_miss(x, y)
+			opened_cells += 1
+			print(\"📍 Відкрито клітинку навколо корабля:\", x, \",\", y)
+	
+	print(\"✅ Всього відкрито клітинок навколо корабля:\", opened_cells)
+
+func mark_cell_as_miss(x, y):
+	# Тут може бути ваша логіка візуалізації
+	# Наприклад, зміна кольору панелі або додавання мітки
+	print(\"   Промах на клітинці:\", x, \",\", y)
+
+func mark_cell_as_hit(x, y):
+	# Логіка візуалізації попадання
+	print(\"   Попадання на клітинці:\", x, \",\", y)
+
+# Функція для тестування
+func _test_ship_sinking():
+	await get_tree().create_timer(3.0).timeout
+	print(\"\\n=== ТЕСТУВАННЯ ПОТОПЛЕННЯ КОРАБЛЯ ===\")
+	
+	# Тимчасово розміщуємо корабель на конкретних клітинках для тесту
+	ship_cells = [Vector2(3, 3), Vector2(4, 3), Vector2(5, 3), Vector2(6, 3)]
+	print(\"Корабель розміщено на клітинках:\", ship_cells)
+	
+	# Симулюємо потоплення
+	ship_hits = 4
+	print(\"🚢 Корабель потоплений!\")
+	open_cells_around_ship()
+	
+	# Показуємо результат
+	print(\"\\n=== РЕЗУЛЬТАТ ===\")
+	print(\"Корабель займав клітинки:\", ship_cells)
+	print(\"Клітинки навколо мають бути відкриті!\")
+"
+
+[node name="Game" type="Node2D"]
+
+[node name="Game" type="Node2D" parent="."]
+script = SubResource("GDScript_jcm6v")
+
+[node name="Backround" type="Sprite2D" parent="Game"]
+position = Vector2(275, 275)
+texture = ExtResource("1_1r4le")
+region_enabled = true
+region_rect = Rect2(0, 0, 550, 550)
+
+[node name="Field" type="Node2D" parent="Game"]
+visible = false
+
+[node name="Control" type="Control" parent="Game/Field"]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 40.0
+offset_bottom = 40.0
+metadata/_edit_use_anchors_ = true
+
+[node name="Node2D" type="Node2D" parent="Game"]
+script = ExtResource("2_fwxkx")
+
+[node name="Field" type="Control" parent="Game/Node2D"]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 40.0
+offset_bottom = 40.0
+metadata/_edit_use_anchors_ = true
+
+[node name="GridContainer" type="GridContainer" parent="Game/Node2D/Field"]
+custom_minimum_size = Vector2(50, 50)
+layout_mode = 1
+anchors_preset = -1
+anchor_left = -0.12100067
+anchor_top = 0.053999998
+anchor_right = -0.12100067
+anchor_bottom = 0.05400009
+offset_left = 56.84
+offset_top = -1.1599998
+offset_right = 551.84
+offset_bottom = 495.84
+theme_override_constants/h_separation = 2
+theme_override_constants/v_separation = 3
+columns = 10
+metadata/_edit_use_anchors_ = true
+
+[node name="Panel" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(47, 47)
+layout_mode = 2
+
+[node name="Panel2" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(47, 47)
+layout_mode = 2
+
+[node name="Panel3" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel4" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel5" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(47, 47)
+layout_mode = 2
+
+[node name="Panel6" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(47, 47)
+layout_mode = 2
+
+[node name="Panel7" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel8" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel9" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(47, 47)
+layout_mode = 2
+
+[node name="Panel10" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(47, 47)
+layout_mode = 2
+
+[node name="Panel11" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel12" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel13" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel14" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel15" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(47, 47)
+layout_mode = 2
+
+[node name="Panel16" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(47, 47)
+layout_mode = 2
+
+[node name="Panel17" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel18" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel19" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(47, 47)
+layout_mode = 2
+
+[node name="Panel20" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(47, 47)
+layout_mode = 2
+
+[node name="Panel21" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel22" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel23" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel24" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel25" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(47, 47)
+layout_mode = 2
+
+[node name="Panel26" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(47, 47)
+layout_mode = 2
+
+[node name="Panel27" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel28" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel29" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(47, 47)
+layout_mode = 2
+
+[node name="Panel30" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(47, 47)
+layout_mode = 2
+
+[node name="Panel31" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel32" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel33" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel34" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel35" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(47, 47)
+layout_mode = 2
+
+[node name="Panel36" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(47, 47)
+layout_mode = 2
+
+[node name="Panel37" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel38" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel39" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(47, 47)
+layout_mode = 2
+
+[node name="Panel40" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(47, 47)
+layout_mode = 2
+
+[node name="Panel41" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel42" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel43" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel44" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel45" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(47, 47)
+layout_mode = 2
+
+[node name="Panel46" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(47, 47)
+layout_mode = 2
+
+[node name="Panel47" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel48" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel49" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(47, 47)
+layout_mode = 2
+
+[node name="Panel50" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(47, 47)
+layout_mode = 2
+
+[node name="Panel51" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel52" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel53" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel54" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel55" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(47, 47)
+layout_mode = 2
+
+[node name="Panel56" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(47, 47)
+layout_mode = 2
+
+[node name="Panel57" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel58" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel59" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(47, 47)
+layout_mode = 2
+
+[node name="Panel60" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(47, 47)
+layout_mode = 2
+
+[node name="Panel61" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel62" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel63" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel64" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel65" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(47, 47)
+layout_mode = 2
+
+[node name="Panel66" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(47, 47)
+layout_mode = 2
+
+[node name="Panel67" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel68" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel69" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(47, 47)
+layout_mode = 2
+
+[node name="Panel70" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(47, 47)
+layout_mode = 2
+
+[node name="Panel71" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel72" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel73" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel74" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel75" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(47, 47)
+layout_mode = 2
+
+[node name="Panel76" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(47, 47)
+layout_mode = 2
+
+[node name="Panel77" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel78" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel79" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(47, 47)
+layout_mode = 2
+
+[node name="Panel80" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(47, 47)
+layout_mode = 2
+
+[node name="Panel81" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel82" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel83" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel84" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel85" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(47, 47)
+layout_mode = 2
+
+[node name="Panel86" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(47, 47)
+layout_mode = 2
+
+[node name="Panel87" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel88" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel89" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(47, 47)
+layout_mode = 2
+
+[node name="Panel90" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(47, 47)
+layout_mode = 2
+
+[node name="Panel91" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel92" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel93" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel94" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel95" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(47, 47)
+layout_mode = 2
+
+[node name="Panel96" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(47, 47)
+layout_mode = 2
+
+[node name="Panel97" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel98" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(48, 47)
+layout_mode = 2
+
+[node name="Panel99" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(47, 47)
+layout_mode = 2
+
+[node name="Panel100" type="Panel" parent="Game/Node2D/Field/GridContainer"]
+custom_minimum_size = Vector2(47, 47)
+layout_mode = 2
+
+[node name="4_corable" parent="Game" instance=ExtResource("2_7raqb")]
+offset_left = 348.0
+offset_top = 349.0
+offset_right = 548.0
+offset_bottom = 401.0
+
+[node name="3_corable" parent="Game" instance=ExtResource("4_jcm6v")]
+offset_left = 398.0
+offset_top = 98.0
+offset_right = 548.0
+offset_bottom = 150.0
+
+[node name="3_corable2" parent="Game" instance=ExtResource("4_jcm6v")]
+offset_left = 394.0
+offset_top = 1.0
+offset_right = 544.0
+offset_bottom = 53.0
+
+[node name="2_corable" parent="Game" instance=ExtResource("5_fwxkx")]
+offset_left = 251.0
+offset_top = 1.0
+offset_right = 351.0
+offset_bottom = 51.0
+
+[node name="2_corable2" parent="Game" instance=ExtResource("5_fwxkx")]
+offset_left = 251.0
+offset_top = 99.0
+offset_right = 351.0
+offset_bottom = 149.0
+
+[node name="2_corable3" parent="Game" instance=ExtResource("5_fwxkx")]
+offset_left = 252.0
+offset_top = 200.0
+offset_right = 352.0
+offset_bottom = 250.0
+
+[node name="1_corable" parent="Game" instance=ExtResource("6_qmv3x")]
+offset_left = 101.0
+offset_top = 50.0
+offset_right = 151.0
+offset_bottom = 98.0

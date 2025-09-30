@@ -1,0 +1,37 @@
+[gd_scene load_steps=3 format=3 uid="uid://d1tso2vv1q4m3"]
+
+[ext_resource type="Script" uid="uid://cuh7fe3vrfqby" path="res://elements/2_corable/2_corable.gd" id="1_5sscj"]
+[ext_resource type="Texture2D" uid="uid://cdlb8w8mu2s0" path="res://accets/2_corabel.png" id="2_s6gy5"]
+
+[node name="2_corable" type="Control"]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 100.0
+offset_bottom = 50.0
+script = ExtResource("1_5sscj")
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+position = Vector2(50, 25)
+texture = ExtResource("2_s6gy5")
+
+[node name="Panel" type="Panel" parent="."]
+self_modulate = Color(1, 1, 1, 0)
+layout_mode = 0
+offset_right = 100.0
+offset_bottom = 49.0
+pivot_offset = Vector2(50, 24)
+
+[node name="Button" type="Button" parent="."]
+self_modulate = Color(1, 1, 1, 0)
+custom_minimum_size = Vector2(50, 50)
+layout_mode = 0
+offset_right = 50.0
+offset_bottom = 50.0
+
+[node name="Button2" type="Button" parent="."]
+self_modulate = Color(1, 1, 1, 0)
+custom_minimum_size = Vector2(50, 50)
+layout_mode = 0
+offset_left = 50.0
+offset_right = 100.0
+offset_bottom = 50.0
